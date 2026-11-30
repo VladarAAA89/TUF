@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Игрек-маятник — ТЮФ 2026, задача 5</title>
+<style>
+  :root {
+    --bg-outer: #0f172a;
+    --bg-slide: #ffffff;
+    --header: #0f2942;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #1d4ed8;
+    --laser: #15803d;
+    --warn: #b45309;
+    --panel: #f8fafc;
+    --border: #cbd5e1;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: var(--bg-outer);
+    font-family: "Segoe UI", "Inter", Roboto, Arial, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  #stage {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+
+  .slide {
+    display: none;
+    width: min(96vw, calc(94vh * 16 / 9));
+    height: min(94vh, calc(96vw * 9 / 16));
+    background: var(--bg-slide);
+    border-top: 6px solid var(--header);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    padding: 2.2% 3.5% 2.8%;
+    position: relative;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .slide.active { display: flex; }
+
+  .slide-head {
+    border-bottom: 1.5px solid var(--border);
+    padding-bottom: 0.7em;
+    margin-bottom: 0.9em;
+  }
+  .tag {
+    font-size: clamp(10px, 0.85vw, 13px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.25em;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(18px, 1.9vw, 30px);
+    color: var(--header);
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .content {
+    flex: 1;
+    display: grid;
+    gap: 1.2em;
+    min-height: 0;
+  }
+  .cols-2 { grid-template-columns: 1.12fr 0.88fr; }
+  .cols-2-eq { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 0.9fr 0.78fr 0.75fr; }
+  .cols-main-side { grid-template-columns: 1.35fr 0.95fr; }
+  .rows-auto { display: flex; flex-direction: column; gap: 0.8em; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85em 1.05em;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .card.accent { border-left: 4px solid var(--accent); }
+  .card.laser { border-left: 4px solid var(--laser); }
+  .card.warn { border-left: 4px solid var(--warn); }
+  .card-title {
+    font-size: clamp(12px, 1.08vw, 17px);
+    font-weight: 700;
+    color: var(--header);
+    margin: 0 0 0.45em;
+  }
+
+  ul {
+    margin: 0; padding-left: 1.2em;
+    font-size: clamp(11px, 0.98vw, 15.5px);
+    line-height: 1.38;
+  }
+  li { margin-bottom: 0.42em; }
+  li strong { color: var(--header); }
+
+  .formula {
+    background: #eef2f6;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    padding: 0.55em 0.9em;
+    text-align: center;
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: clamp(12px, 1.12vw, 18px);
+    font-weight: 700;
+    color: var(--header);
+    margin: 0.4em 0;
+  }
+  .formula.laser { border-color: var(--laser); }
+  .formula.warn { border-color: var(--warn); }
+  .formula-sub {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: clamp(10px, 0.82vw, 12.5px);
+    font-weight: 400;
+    color: var(--muted);
+    margin-top: 0.25em;
+  }
+  .frac {
+    display: inline-flex; flex-direction: column;
+    vertical-align: middle; text-align: center;
+    margin: 0 0.15em; font-size: 0.88em; line-height: 1.05;
+  }
+  .frac > span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 0.2em 1px; }
+  .frac > span:last-child { padding: 1px 0.2em 0; }
+
+  table {
+    width: 100%; border-collapse: collapse;
+    font-size: clamp(10px, 0.88vw, 14px);
+    margin-top: 0.3em;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 0.42em 0.5em;
+    text-align: center;
+  }
+  th { background: var(--header); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: var(--panel); }
+
+  .ph {
+    border: 2px dashed var(--accent);
+    border-radius: 8px;
+    background: #eff6ff;
+    padding: 0.9em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 110px;
+    height: 100%;
+  }
+  .ph.photo { border-color: var(--laser); background: #f0fdf4; }
+  .ph.plot { border-color: var(--header); background: #f8fafc; }
+  .ph-badge {
+    font-size: clamp(9px, 0.78vw, 11.5px);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--accent);
+    padding: 0.25em 0.75em;
+    border-radius: 999px;
+    margin-bottom: 0.6em;
+  }
+  .ph.photo .ph-badge { background: var(--laser); }
+  .ph.plot .ph-badge { background: var(--header); }
+  .ph-title {
+    font-size: clamp(11px, 1vw, 15.5px);
+    font-weight: 700;
+    color: var(--header);
+    margin-bottom: 0.35em;
+  }
+  .ph-desc {
+    font-size: clamp(10px, 0.84vw, 13px);
+    color: var(--muted);
+    line-height: 1.35;
+    max-width: 92%;
+  }
+
+  .slide-foot {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 0.4em;
+    margin-top: 0.6em;
+    display: flex;
+    justify-content: space-between;
+    font-size: clamp(9.5px, 0.82vw, 12.5px);
+    color: var(--muted);
+  }
+  .slide-num { font-weight: 700; color: var(--header); }
+
+  svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+
+  #controls {
+    position: fixed; bottom: 14px; right: 18px;
+    display: flex; gap: 6px; z-index: 100;
+  }
+  #controls button {
+    background: rgba(15, 41, 66, 0.88);
+    color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 6px; padding: 6px 11px;
+    font-size: 12px; cursor: pointer;
+  }
+  #controls button:hover { background: var(--accent); }
+
+  #notes-drawer {
+    display: none;
+    position: fixed; left: 20px; bottom: 14px; right: 320px;
+    background: rgba(15, 23, 42, 0.94); color: #f1f5f9;
+    padding: 12px 16px; border-radius: 8px;
+    font-size: 13px; line-height: 1.45; z-index: 99;
+    border: 1px solid #334155;
+  }
+  #notes-drawer.open { display: block; }
+
+  /* Режим сетки O */
+  body.overview #stage {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+    height: auto; overflow-y: auto; align-items: start;
+  }
+  body.overview { overflow-y: auto; }
+  body.overview .slide {
+    display: flex !important;
+    width: 100%; height: 210px;
+    cursor: pointer; font-size: 55%;
+  }
+
+  @media print {
+    body { background: #fff; overflow: visible; }
+    #stage { display: block; padding: 0; width: auto; height: auto; }
+    .slide {
+      display: flex !important;
+      width: 100%; height: 100vh;
+      box-shadow: none; page-break-after: always;
+    }
+    #controls, #notes-drawer { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+
+  <!-- СЛАЙД 1 -->
+  <section class="slide active" data-notes="Здравствуйте! Задача 5, Игрек-маятник. Я покажу две моды, выведу отношение частот, учту цилиндр указки 16 см и проекцию на фотолюминесцентную бумагу, исследую параметры и границы модели.">
+    <div class="slide-head">
+      <div class="tag">Слайд 1 · Постановка задачи</div>
+      <h1>Игрек-маятник Боудича: постановка и план исследования</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="rows-auto">
+        <div class="card accent">
+          <div class="card-title">Условие задачи (ТЮФ 2026, №5)</div>
+          <ul>
+            <li>Изготовить маятник Боудича, нити которого образуют форму буквы <strong>Y</strong>.</li>
+            <li>Изучить, как фигуры Лиссажу, возникающие при движении груза, зависят от существенных параметров.</li>
+          </ul>
+        </div>
+        <div class="card" style="flex:1;">
+          <div class="card-title">План исследования</div>
+          <ul>
+            <li><strong>Линейная модель:</strong> две ортогональные моды и закон для &omega;<sub>x</sub> / &omega;<sub>y</sub>.</li>
+            <li><strong>Реальный груз и оптика:</strong> цилиндр 16&nbsp;см (I<sub>ЦМ</sub>) и проекция лазерного пятна на фотолюминесцентную бумагу.</li>
+            <li><strong>Границы применимости:</strong> предел натяжения |&theta;<sub>x</sub>| &lt; &alpha;, амплитуда, кевлар.</li>
+            <li><strong>Эксперимент:</strong> контроль, зависимость от h/L, начальной фазы &Delta;&phi;, прецессия, амплитуда и затухание.</li>
+          </ul>
+        </div>
+      </div>
+      <!-- Замените div.ph на <img src="setup_overview.jpg" style="width:100%;height:100%;object-fit:contain;"> -->
+      <div class="ph photo">
+        <div class="ph-badge">Заглушка: фото установки</div>
+        <div class="ph-title">Общий вид стенда сбоку / в три четверти</div>
+        <div class="ph-desc">Деревянная планка 1 м на стойках, кевларовый Y-подвес, зелёная указка 100 г и светящийся контур на фотолюминесцентной бумаге.</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">1 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 2 -->
+  <section class="slide" data-notes="Рама: горизонтальная деревянная планка 1 м с шагом отверстий 2 см, кевларовая леска фиксируется деревянными колышками. Указка 1 мВт, 100 г, цилиндр 16 на 1 см, жёстко вниз. Фотолюминесцентная бумага + съёмка сбоку.">
+    <div class="slide-head">
+      <div class="tag">Слайд 2 · Экспериментальная установка</div>
+      <h1>Конструкция стенда, указка и система регистрации</h1>
+    </div>
+    <div class="content cols-3">
+      <div class="card">
+        <div class="card-title">Параметры установки</div>
+        <ul>
+          <li><strong>Планка:</strong> дерево, 1&nbsp;м, горизонтальная на двух стойках, отверстия каждые <strong>2&nbsp;см</strong>.</li>
+          <li><strong>Подвес:</strong> кевларовая рыболовная леска, фиксация деревянными колышками; L<sub>общ</sub> &le; 1,2&nbsp;м.</li>
+          <li><strong>Груз:</strong> зелёная указка 1&nbsp;мВт, m = <strong>100&nbsp;г</strong>, цилиндр a = <strong>16&nbsp;см</strong>, &empty; = 1&nbsp;см, жёстко вертикально вниз.</li>
+          <li><strong>Геометрия:</strong> ветви l, угол 2&alpha;, глубина узла h = l&middot;cos&alpha;, длина L до ЦМ.</li>
+          <li><strong>Съёмка:</strong> след на фотолюминесцентной бумаге + видео сбоку (Tracker).</li>
+        </ul>
+      </div>
+      <div class="card" style="padding:0.5em;background:#fff;">
+        <div class="card-title" style="text-align:center;">Схема стенда</div>
+        <svg viewBox="0 0 280 340">
+          <!-- Опоры -->
+          <rect x="26" y="34" width="8" height="275" fill="#94a3b8"/>
+          <rect x="246" y="34" width="8" height="275" fill="#94a3b8"/>
+          <rect x="10" y="308" width="44" height="12" fill="#0f2942"/>
+          <rect x="226" y="308" width="44" height="12" fill="#0f2942"/>
+          <!-- Планка -->
+          <rect x="14" y="18" width="252" height="18" fill="#8d5b4c" stroke="#0f2942" stroke-width="1.5"/>
+          <!-- Отверстия -->
+          <g fill="#fff">
+            <circle cx="50" cy="27" r="2.2"/><circle cx="70" cy="27" r="2.2"/><circle cx="90" cy="27" r="2.2"/>
+            <circle cx="110" cy="27" r="2.2"/><circle cx="130" cy="27" r="2.2"/><circle cx="150" cy="27" r="2.2"/>
+            <circle cx="170" cy="27" r="2.2"/><circle cx="190" cy="27" r="2.2"/><circle cx="210" cy="27" r="2.2"/>
+            <circle cx="230" cy="27" r="2.2"/>
+          </g>
+          <!-- Колышки и Y-нити -->
+          <line x1="90" y1="36" x2="140" y2="110" stroke="#1e293b" stroke-width="2.2"/>
+          <line x1="190" y1="36" x2="140" y2="110" stroke="#1e293b" stroke-width="2.2"/>
+          <line x1="140" y1="36" x2="140" y2="110" stroke="#94a3b8" stroke-dasharray="3,3"/>
+          <circle cx="140" cy="110" r="4.5" fill="#1d4ed8"/>
+          <line x1="140" y1="110" x2="140" y2="210" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Указка 16 см -->
+          <rect x="135" y="210" width="10" height="58" rx="2" fill="#334155" stroke="#0f2942"/>
+          <circle cx="140" cy="239" r="2.5" fill="#f59e0b"/>
+          <!-- Лазерный луч и бумага -->
+          <line x1="140" y1="268" x2="140" y2="306" stroke="#16a34a" stroke-width="2.5"/>
+          <polygon points="75,295 205,295 225,318 55,318" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+          <ellipse cx="140" cy="307" rx="26" ry="6" fill="none" stroke="#16a34a" stroke-width="1.6"/>
+          <!-- Подписи -->
+          <text x="106" y="75" font-size="11" fill="#0f2942" font-weight="bold">l</text>
+          <text x="145" y="75" font-size="11" fill="#64748b">h</text>
+          <text x="135" y="60" font-size="10" fill="#1d4ed8">2α</text>
+          <text x="148" y="175" font-size="11" fill="#0f2942" font-weight="bold">L</text>
+          <text x="150" y="243" font-size="10" fill="#0f2942">16 см, 100 г</text>
+        </svg>
+      </div>
+      <div class="ph photo">
+        <div class="ph-badge">Заглушка: фото сбоку</div>
+        <div class="ph-title">Крупный план узла, колышков и указки</div>
+        <div class="ph-desc">Фото сбоку: фиксация кевларовой лески деревянными колышками в планке, Y-узел и жёсткий подвес указки над бумагой.</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">2 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 3 -->
+  <section class="slide" data-notes="В линейной модели две независимые моды: вдоль планки от узла с длиной L и поперёк планки от оси планки с длиной L+h. Отношение частот зависит только от h/L.">
+    <div class="slide-head">
+      <div class="tag">Слайд 3 · Линейная модель</div>
+      <h1>Две ортогональные моды и фигуры Лиссажу</h1>
+    </div>
+    <div class="content cols-main-side">
+      <div class="rows-auto">
+        <div class="card">
+          <div class="card-title">Независимые моды (малые углы, натянутый кевлар)</div>
+          <ul>
+            <li><strong>Мода x (вдоль планки):</strong> треугольник жёсткий, качание вокруг узла, длина L.</li>
+            <li><strong>Мода y (поперёк планки):</strong> весь Y поворачивается вокруг планки, длина L + h.</li>
+          </ul>
+          <div class="formula">
+            T<sub>x</sub> = 2&pi;&radic;<span style="text-decoration:overline;">(L/g)</span>,&nbsp;&nbsp;
+            T<sub>y</sub> = 2&pi;&radic;<span style="text-decoration:overline;">((L+h)/g)</span>
+            &nbsp;&nbsp;&rArr;&nbsp;&nbsp;
+            <span class="frac"><span>&omega;<sub>x</sub></span><span>&omega;<sub>y</sub></span></span> = &radic;<span style="text-decoration:overline;">1 + <span class="frac"><span>h</span><span>L</span></span></span>
+            <div class="formula-sub">Замкнутая фигура n:m при h/L = (n/m)&sup2; &minus; 1; при расстройке дрейф фазы &Omega;<sub>др</sub> = m&omega;<sub>x</sub> &minus; n&omega;<sub>y</sub></div>
+          </div>
+          <table>
+            <tr><th>Отношение n : m</th><th>1 : 1</th><th>5 : 4</th><th>4 : 3</th><th>3 : 2</th><th>2 : 1</th></tr>
+            <tr><td><strong>h / L</strong></td><td>0</td><td>0,563</td><td>0,778</td><td>1,250</td><td>3,000</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="rows-auto">
+        <!-- Замените на <video src="mode_x.mp4" controls></video> -->
+        <div class="ph" style="flex:1;">
+          <div class="ph-badge">Заглушка: видео сбоку</div>
+          <div class="ph-title">Чистая мода x (качание от узла)</div>
+          <div class="ph-desc">Снято вдоль оси планки/сбоку: верхний треугольник неподвижен.</div>
+        </div>
+        <div class="ph" style="flex:1;">
+          <div class="ph-badge">Заглушка: видео сбоку</div>
+          <div class="ph-title">Чистая мода y (поворот от планки)</div>
+          <div class="ph-desc">Вся Y-конструкция качается вокруг оси горизонтальной планки.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">3 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 4 -->
+  <section class="slide" data-notes="Указка длиной 16 см даёт поправку физического маятника a²/(12L). Координата пятна на фотолюминесцентной бумаге пропорциональна углу наклона с разными плечами Hx и Hy — частоты и фаза сохраняются.">
+    <div class="slide-head">
+      <div class="tag">Слайд 4 · Уточнённая модель</div>
+      <h1>Поправки на цилиндр 16&nbsp;см и проекцию луча на бумагу</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="rows-auto">
+        <div class="card accent">
+          <div class="card-title">1. Протяжённый цилиндр (a = 16&nbsp;см, m = 100&nbsp;г)</div>
+          <ul>
+            <li>Момент инерции указки I<sub>ЦМ</sub> = m a&sup2; / 12 увеличивает приведённую длину.</li>
+            <li>Сильнее сдвигает короткую моду L<sub>x</sub> &rArr; слабая поправка к &omega;<sub>x</sub>/&omega;<sub>y</sub>.</li>
+          </ul>
+          <div class="formula">
+            L<sub>эфф</sub> &approx; L + <span class="frac"><span>a&sup2;</span><span>12L</span></span>
+            &nbsp;&rArr;&nbsp;
+            <span class="frac"><span>&Delta;T</span><span>T</span></span> &approx; <span class="frac"><span>a&sup2;</span><span>24L&sup2;</span></span> &approx; [0,4&ndash;1,2]%
+          </div>
+        </div>
+        <div class="card laser" style="flex:1;">
+          <div class="card-title">2. Проекция луча на фотолюминесцентную бумагу</div>
+          <ul>
+            <li>Пятно смещается за счёт перемещения указки <strong>и</strong> наклона её оси &theta;.</li>
+            <li><strong>Частоты и сдвиг фаз на бумаге точны!</strong> Меняется лишь масштаб осей (H<sub>x</sub> : H<sub>y</sub>).</li>
+          </ul>
+          <div class="formula laser">
+            X<sub>пятна</sub> &approx; H<sub>x</sub> &theta;<sub>x</sub>, &nbsp; Y<sub>пятна</sub> &approx; H<sub>y</sub> &theta;<sub>y</sub> &nbsp; (H<sub>y</sub> = H<sub>x</sub> + h)
+          </div>
+        </div>
+      </div>
+      <div class="rows-auto">
+        <div class="card" style="flex:1;padding:0.6em;background:#fff;">
+          <div class="card-title" style="text-align:center;">Проекция наклонённого цилиндра</div>
+          <svg viewBox="0 0 320 185">
+            <line x1="70" y1="10" x2="70" y2="170" stroke="#cbd5e1" stroke-dasharray="4,4" stroke-width="1.5"/>
+            <circle cx="70" cy="45" r="4" fill="#1d4ed8"/>
+            <line x1="70" y1="45" x2="145" y2="112" stroke="#1e293b" stroke-width="2"/>
+            <line x1="145" y1="112" x2="176" y2="140" stroke="#0f2942" stroke-width="6" stroke-linecap="round"/>
+            <line x1="176" y1="140" x2="205" y2="165" stroke="#16a34a" stroke-width="2.5"/>
+            <rect x="40" y="164" width="240" height="8" fill="#dcfce7" stroke="#15803d"/>
+            <circle cx="205" cy="165" r="4" fill="#16a34a"/>
+            <text x="80" y="38" font-size="11" fill="#1d4ed8">Узел (Hₓ до бумаги)</text>
+            <text x="88" y="88" font-size="11" fill="#0f2942">θ</text>
+            <text x="180" y="128" font-size="11" fill="#0f2942">Цилиндр 16 см</text>
+            <text x="214" y="158" font-size="11" fill="#15803d" font-weight="bold">Пятно X ≈ Hₓ·θₓ</text>
+          </svg>
+        </div>
+        <div class="ph photo" style="flex:1;">
+          <div class="ph-badge">Заглушка: фото сбоку</div>
+          <div class="ph-title">Отклонённая указка и ход луча</div>
+          <div class="ph-desc">Кадр сбоку при отклонении маятника: контроль соосности указки и нити.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">4 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 5 -->
+  <section class="slide" data-notes="Главное ограничение — обе верхние ветви должны быть натянуты: из равновесия узла это строго |θx| < α. При превышении α нить провисает. Плюс амплитудная поправка θ0²/16 и свойства кевлара.">
+    <div class="slide-head">
+      <div class="tag">Слайд 5 · Границы модели</div>
+      <h1>Условия применимости и систематические оценки</h1>
+    </div>
+    <div class="content cols-main-side">
+      <div class="card">
+        <div class="card-title">Проверенные ограничения модели</div>
+        <table style="flex:1;">
+          <tr><th>Условие</th><th>Критерий</th><th>Наша установка</th></tr>
+          <tr>
+            <td><strong>1. Натяжение обеих ветвей</strong></td>
+            <td style="color:var(--warn);font-weight:700;">|&theta;<sub>x</sub>| &lt; &alpha;<br><span style="font-weight:400;color:var(--muted);">T<sub>ближн</sub> &propto; sin(&alpha;&minus;&theta;<sub>x</sub>)</span></td>
+            <td>&alpha; = [**]&deg;,<br>рабочее &theta;<sub>0</sub> &le; [**]&deg;</td>
+          </tr>
+          <tr>
+            <td><strong>2. Малость амплитуды</strong></td>
+            <td>&Delta;T/T &approx; &theta;<sub>0</sub>&sup2; / 16</td>
+            <td>10&deg;: 0,2%; 20&deg;: 0,8%</td>
+          </tr>
+          <tr>
+            <td><strong>3. Кевларовая леска</strong></td>
+            <td>Растяжение при 100&nbsp;г и масса нити</td>
+            <td>&Delta;l/l &lt; [**]%, масса &laquo; 1&nbsp;г</td>
+          </tr>
+          <tr>
+            <td><strong>4. Планка и колышки</strong></td>
+            <td>Жёсткость рамы, шаг отверстий 2&nbsp;см</td>
+            <td>Нет раскачки; длина l регулируется плавно</td>
+          </tr>
+        </table>
+      </div>
+      <div class="ph">
+        <div class="ph-badge">Заглушка: видео сбоку</div>
+        <div class="ph-title">Срыв режима: провисание ветви при |&theta;<sub>x</sub>| &gt; &alpha;</div>
+        <div class="ph-desc">Видео сбоку: сравнение рабочего качания (&theta;<sub>x</sub> &lt; &alpha;) и превышения предела &alpha;, когда ближняя кевларовая нить провисает и узел перестаёт быть жёстким.</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">5 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 6 -->
+  <section class="slide" data-notes="Измерения: видео сбоку в Tracker и фото следа на фотолюминесцентной бумаге. Контроль 1: обычный маятник для g. Контроль 2: чистые моды Tx и Ty.">
+    <div class="slide-head">
+      <div class="tag">Слайд 6 · Методика и контроль</div>
+      <h1>Обработка данных в Tracker и контрольные опыты</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="rows-auto">
+        <div class="card">
+          <div class="card-title">Методика измерений и погрешности</div>
+          <ul>
+            <li><strong>Видео сбоку ([**]&nbsp;к/с):</strong> трекинг угла &theta;(t) в Tracker &rarr; аппроксимация A&middot;e<sup>&minus;t/&tau;</sup>cos(&omega;t + &phi;).</li>
+            <li><strong>Бумага сверху:</strong> фото светящегося зелёного следа (форма, фаза, прецессия).</li>
+            <li><strong>Погрешность:</strong> шаг кадра / [N] колебаний + разброс по &ge;3 повторам в случайном порядке.</li>
+          </ul>
+        </div>
+        <div class="card accent" style="flex:1;">
+          <div class="card-title">Контрольные эксперименты</div>
+          <ul>
+            <li><strong>Обычный маятник:</strong> g = [** &plusmn; **]&nbsp;м/с&sup2; (табл. 9,81).</li>
+            <li><strong>Мода x (L = [**]&nbsp;см):</strong> T<sub>x</sub> = [**]&nbsp;с (теор. [**]&nbsp;с).</li>
+            <li><strong>Мода y (L+h = [**]&nbsp;см):</strong> T<sub>y</sub> = [**]&nbsp;с (теор. [**]&nbsp;с).</li>
+            <li><strong>Расхождение:</strong> [**]% &mdash; [согласуется с моделью].</li>
+          </ul>
+        </div>
+      </div>
+      <div class="rows-auto">
+        <div class="ph plot" style="flex:1;">
+          <div class="ph-badge">Заглушка: график Tracker</div>
+          <div class="ph-title">Затухающие колебания &theta;(t) и фит</div>
+          <div class="ph-desc">Экспериментальные точки из Tracker и синусоидальная подгонка с затуханием.</div>
+        </div>
+        <div class="ph photo" style="flex:1;">
+          <div class="ph-badge">Заглушка: фото сбоку</div>
+          <div class="ph-title">Калибровка масштаба и контрольный запуск</div>
+          <div class="ph-desc">Кадр сбоку с эталонной линейкой перед запуском чистой моды.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">6 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 7 -->
+  <section class="slide" data-notes="Главный параметр h/L варьировался перестановкой колышков с шагом 2 см и длиной ветвей до 1,2 м. График подтверждает корневой закон с учётом поправки на цилиндр.">
+    <div class="slide-head">
+      <div class="tag">Слайд 7 · Основной результат</div>
+      <h1>Зависимость отношения частот &omega;<sub>x</sub> / &omega;<sub>y</sub> от параметра h / L</h1>
+    </div>
+    <div class="content cols-main-side">
+      <div class="rows-auto">
+        <div class="ph plot" style="flex:1;">
+          <div class="ph-badge">Заглушка: главный график</div>
+          <div class="ph-title">&omega;<sub>x</sub> / &omega;<sub>y</sub> в зависимости от h / L ([N] точек, &ge;3 повтора)</div>
+          <div class="ph-desc">Точки с планками погрешностей, сплошная кривая &radic;(1 + h/L) без подгоночных параметров и пунктир с учётом цилиндра 16&nbsp;см.</div>
+        </div>
+        <div class="card">
+          <ul>
+            <li><strong>Диапазон:</strong> h/L от [**] до [**] (колышки с шагом 2&nbsp;см, L<sub>общ</sub> &le; 1,2&nbsp;м).</li>
+            <li><strong>Результат:</strong> макс. отклонение от теории [**]%.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="ph photo">
+        <div class="ph-badge">Заглушка: фото с бумаги</div>
+        <div class="ph-title">Галерея фигур Лиссажу на фотолюминесцентной бумаге</div>
+        <div class="ph-desc">5 снимков зелёного следа:<br><strong>1 : 1</strong> (h/L = 0)<br><strong>5 : 4</strong> (h/L = 0,56)<br><strong>4 : 3</strong> (h/L = 0,78)<br><strong>3 : 2</strong> (h/L = 1,25)<br><strong>2 : 1</strong> (h/L = 3,00)</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">7 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 8 -->
+  <section class="slide" data-notes="При фиксированном 3:2 начальная разность фаз меняет вид фигуры без сдвига частот. При малой расстройке след на фотолюминесцентной бумаге прецессирует со скоростью m·ωx − n·ωy.">
+    <div class="slide-head">
+      <div class="tag">Слайд 8 · Фаза и прецессия</div>
+      <h1>Влияние начальных условий и расстройки частот</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="rows-auto">
+        <div class="card">
+          <div class="card-title">Начальные условия (при фиксированном h/L = 1,25)</div>
+          <ul>
+            <li>Направление и способ толчка задают начальный сдвиг фаз &Delta;&phi;.</li>
+            <li>Получены разные фигуры семейства 3:2 при постоянстве &omega;<sub>x</sub>/&omega;<sub>y</sub> в пределах [**]%.</li>
+          </ul>
+        </div>
+        <div class="card laser" style="flex:1;">
+          <div class="card-title">Прецессия и иррациональное отношение</div>
+          <ul>
+            <li>При малой расстройке от n:m фаза дрейфует: &Omega;<sub>др</sub> = m&omega;<sub>x</sub> &minus; n&omega;<sub>y</sub>.</li>
+            <li>На фотолюминесцентной бумаге старый след тухнет, новый смещается &mdash; видна живая перестройка.</li>
+            <li>Измерено &Omega;<sub>др</sub> = [**]&nbsp;рад/с vs расчёт [**]&nbsp;рад/с.</li>
+            <li>При иррациональном отношении контур не замыкается и заполняет прямоугольник.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="rows-auto">
+        <div class="ph photo" style="flex:1;">
+          <div class="ph-badge">Заглушка: фото с бумаги</div>
+          <div class="ph-title">Семейство 3:2 при разных фазах &Delta;&phi;</div>
+          <div class="ph-desc">Коллаж из 3–4 фото следа на фотолюминесцентной бумаге при одном h/L.</div>
+        </div>
+        <div class="ph" style="flex:1;">
+          <div class="ph-badge">Заглушка: видео / график</div>
+          <div class="ph-title">Прецессия на бумаге и дрейф фазы &Delta;&phi;(t)</div>
+          <div class="ph-desc">Видео перестройки светящейся фигуры + линейный график &Delta;&phi;(t).</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">8 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 9 -->
+  <section class="slide" data-notes="При увеличении амплитуды растёт поправка θ0²/16, а вблизи 1:1 эллипс вращается. Затухание указки 100 г экспоненциальное, фигура сжимается по спирали без сдвига частот.">
+    <div class="slide-head">
+      <div class="tag">Слайд 9 · Нелинейность и потери</div>
+      <h1>Влияние амплитуды и затухания на траекторию</h1>
+    </div>
+    <div class="content rows-auto">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.1em;">
+        <div class="card warn">
+          <div class="card-title">Конечная амплитуда &theta;<sub>0</sub></div>
+          <ul>
+            <li>До [**]&deg; отношение частот постоянно; при [**]&deg; сдвиг [**]% (поправка &theta;<sub>0</sub>&sup2;/16).</li>
+            <li>Вблизи 1:1 слабая нелинейность вращает эллипс (&propto; &theta;<sub>0</sub>&sup2;).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">Затухание (груз m = 100&nbsp;г)</div>
+          <ul>
+            <li>Экспоненциальный спад A(t) = A<sub>0</sub>e<sup>&minus;t/&tau;</sup>, &tau; = [**]&nbsp;с.</li>
+            <li>Контур сжимается по спирали, отношение частот стабильно в пределах [**]%.</li>
+          </ul>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1em;flex:1;min-height:0;">
+        <div class="ph plot">
+          <div class="ph-badge">Заглушка: график</div>
+          <div class="ph-title">&omega;<sub>x</sub> / &omega;<sub>y</sub> от амплитуды &theta;<sub>0</sub></div>
+          <div class="ph-desc">Рост отклонения с &theta;<sub>0</sub> и срыв у порога &alpha;.</div>
+        </div>
+        <div class="ph plot">
+          <div class="ph-badge">Заглушка: график</div>
+          <div class="ph-title">Огибающая затухания A(t)</div>
+          <div class="ph-desc">Данные Tracker и экспоненциальный фит (&tau;).</div>
+        </div>
+        <div class="ph photo">
+          <div class="ph-badge">Заглушка: фото с бумаги</div>
+          <div class="ph-title">Спиральное сжатие следа</div>
+          <div class="ph-desc">Светящаяся затухающая фигура на фотолюминесцентной бумаге.</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">9 / 10</span></div>
+  </section>
+
+  <!-- СЛАЙД 10 -->
+  <section class="slide" data-notes="Итоги: подтверждён закон для частот с точностью [**]% с учётом цилиндра 16 см; проекция на фотолюминесцентную бумагу сохраняет частоты; проверены границы |θx| < α и малые углы; согласие с Navrátil (2013).">
+    <div class="slide-head">
+      <div class="tag">Слайд 10 · Выводы</div>
+      <h1>Основные выводы и сравнение с литературой</h1>
+    </div>
+    <div class="content rows-auto">
+      <div class="card accent">
+        <div class="card-title">1. Частотный закон и учёт реального цилиндра</div>
+        <ul>
+          <li>На стенде с кевларовым подвесом и указкой (100&nbsp;г, 16&nbsp;см) подтверждён закон &omega;<sub>x</sub> / &omega;<sub>y</sub> = &radic;(1 + h/L) в диапазоне h/L &isin; [**..**] с точностью [**]% после поправки &Delta;L &approx; a&sup2;/(12L).</li>
+        </ul>
+      </div>
+      <div class="card laser">
+        <div class="card-title">2. Роль параметров и визуализация на фотолюминесцентной бумаге</div>
+        <ul>
+          <li>Проекция пятна сохраняет частоты и фазы (масштаб осей H<sub>x</sub> : H<sub>y</sub>). Получены замкнутые фигуры от 1:1 до 2:1.</li>
+          <li>Начальная фаза &Delta;&phi; задаёт форму фигуры внутри семейства, расстройка вызывает прецессию m&omega;<sub>x</sub> &minus; n&omega;<sub>y</sub>, затухание (&tau; = [**]&nbsp;с) сжимает траекторию без сдвига частот.</li>
+        </ul>
+      </div>
+      <div class="card warn">
+        <div class="card-title">3. Границы применимости и литература</div>
+        <ul>
+          <li>Линейная модель работает при малых углах (&theta;<sub>0</sub> &lesssim; [**]&deg;) и натяжении обеих верхних ветвей (|&theta;<sub>x</sub>| &lt; &alpha;).</li>
+          <li>Результаты согласуются с Navr&aacute;til (2013), Грабовским (1979) и работой 2020&nbsp;г. по демпфированию маятников.</li>
+        </ul>
+      </div>
+      <div style="text-align:center;font-weight:700;color:var(--header);font-size:clamp(13px,1.25vw,20px);padding-top:0.3em;">
+        Спасибо за внимание! Готов ответить на вопросы.
+      </div>
+    </div>
+    <div class="slide-foot"><span>ТЮФ 2026 · Задача 5: Игрек-маятник</span><span class="slide-num">10 / 10</span></div>
+  </section>
+
+  <!-- РЕЗЕРВ Р1 -->
+  <section class="slide" data-notes="Резерв для вопроса про шарнир на верхнем торце указки (двойной маятник) vs жёсткий стержень.">
+    <div class="slide-head">
+      <div class="tag">Резерв Р1 · Полемика</div>
+      <h1>Модель «двойной маятник» vs физический стержень (a = 16&nbsp;см)</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="card">
+        <div class="card-title">Две степени свободы при гибкой леске</div>
+        <ul>
+          <li>Если крепление у верхнего торца указки работает как шарнир (s = a/2 = 8&nbsp;см, I<sub>ЦМ</sub> = m a&sup2;/12), система имеет 2 моды в каждой плоскости.</li>
+          <li><strong>Основная мода:</strong> L<sub>эфф,1</sub> &approx; L<sub>ЦМ</sub> + a&sup2;/(12L<sub>0</sub>), отношение углов &phi;<sub>2</sub>/&phi;<sub>1</sub> &approx; 1 + a/(6L<sub>0</sub>).</li>
+          <li><strong>Высокочастотная мода (~3&nbsp;Гц):</strong> собственное качание указки; подавляется плавным запуском и контролируется по видео сбоку.</li>
+        </ul>
+      </div>
+      <div class="ph plot">
+        <div class="ph-badge">Заглушка: график теории</div>
+        <div class="ph-title">Относительная поправка к периоду от длины L</div>
+        <div class="ph-desc">Сравнение точечного груза, жёсткого цилиндра и двойного маятника для a = 16&nbsp;см.</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Резервный слайд для вопросов оппонента</span><span class="slide-num">Р1</span></div>
+  </section>
+
+  <!-- РЕЗЕРВ Р2 -->
+  <section class="slide" data-notes="Резерв для вопроса про условие провисания |θx| < α и несимметричный подвес при шаге 2 см.">
+    <div class="slide-head">
+      <div class="tag">Резерв Р2 · Полемика</div>
+      <h1>Вывод предела |&theta;<sub>x</sub>| &lt; &alpha; и несимметричные ветви</h1>
+    </div>
+    <div class="content cols-2">
+      <div class="card">
+        <div class="card-title">Равновесие сил в узле</div>
+        <ul>
+          <li>Ось x: (T<sub>L</sub> &minus; T<sub>R</sub>) sin&alpha; = T sin&theta;<sub>x</sub></li>
+          <li>Ось z: (T<sub>L</sub> + T<sub>R</sub>) cos&alpha; = T cos&theta;<sub>x</sub></li>
+        </ul>
+        <div class="formula warn">
+          <span class="frac"><span>2T<sub>R</sub></span><span>T</span></span> = <span class="frac"><span>sin(&alpha; &minus; &theta;<sub>x</sub>)</span><span>sin&alpha; cos&alpha;</span></span> &gt; 0 &nbsp;&hArr;&nbsp; |&theta;<sub>x</sub>| &lt; &alpha;
+        </div>
+        <ul style="margin-top:0.6em;">
+          <li><strong>При асимметрии (шаг 2&nbsp;см):</strong> линейные частоты определяются L и глубиной узла h под планкой; порог провисания задаёт min(&alpha;<sub>1</sub>, &alpha;<sub>2</sub>).</li>
+        </ul>
+      </div>
+      <div class="ph photo">
+        <div class="ph-badge">Заглушка: фото сбоку</div>
+        <div class="ph-title">Порог провисания и асимметричный тест</div>
+        <div class="ph-desc">Кадр провисания ветви при &theta;<sub>x</sub> &ge; &alpha; и проверка несимметричной перестановки колышков.</div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Резервный слайд для вопросов оппонента</span><span class="slide-num">Р2</span></div>
+  </section>
+
+  <!-- РЕЗЕРВ Р3 -->
+  <section class="slide" data-notes="Резерв для вопроса про оптическую проекцию пятна на фотолюминесцентную бумагу.">
+    <div class="slide-head">
+      <div class="tag">Резерв Р3 · Полемика</div>
+      <h1>Оптическая проекция пятна и оценка дисторсии на бумаге</h1>
+    </div>
+    <div class="content">
+      <div class="card">
+        <div class="card-title">Точная геометрия светового следа (расстояние D от торца указки до бумаги)</div>
+        <ul>
+          <li>Координаты пятна на плоской бумаге: X<sub>пятна</sub> = (L + a/2 + D)&thinsp;tg&thinsp;&theta;<sub>x</sub>, &nbsp; Y<sub>пятна</sub> = (L + h + a/2 + D)&thinsp;tg&thinsp;&theta;<sub>y</sub>.</li>
+          <li><strong>Масштабный фактор:</strong> ось y растянута относительно x в H<sub>y</sub> / H<sub>x</sub> = (H<sub>x</sub> + h) / H<sub>x</sub> раз (учитывается при калибровке прямоугольника Лиссажу).</li>
+          <li><strong>Тангенсоидальная дисторсия:</strong> отличие tg&thinsp;&theta; от sin&thinsp;&theta; порядка &theta;&sup3;/2 (при 10&deg; это 0,27% на краю поля) &mdash; не сдвигает ни частоты, ни скорость дрейфа фазы.</li>
+          <li><strong>Прямой контроль:</strong> видеосъёмка маятника сбоку в Tracker даёт непосредственно угол &theta;(t) без оптической проекции.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Резервный слайд для вопросов оппонента</span><span class="slide-num">Р3</span></div>
+  </section>
+
+</div>
+
+<div id="notes-drawer"></div>
+<div id="controls">
+  <button onclick="prevSlide()" title="Назад (←)">&larr;</button>
+  <button onclick="nextSlide()" title="Вперёд (→)">&rarr;</button>
+  <button onclick="toggleNotes()" title="Заметки докладчика (N)">Заметки (N)</button>
+  <button onclick="toggleOverview()" title="Все слайды (O)">Сетка (O)</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const notesBox = document.getElementById('notes-drawer');
+  let cur = 0;
+
+  function showSlide(i) {
+    cur = (i + slides.length) % slides.length;
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === cur));
+    notesBox.textContent = slides[cur].dataset.notes || 'Заметок нет.';
+  }
+  function nextSlide() { showSlide(cur + 1); }
+  function prevSlide() { showSlide(cur - 1); }
+  function toggleNotes() { notesBox.classList.toggle('open'); }
+  function toggleOverview() { document.body.classList.toggle('overview'); }
+
+  slides.forEach((s, idx) => {
+    s.addEventListener('click', () => {
+      if (document.body.classList.contains('overview')) {
+        document.body.classList.remove('overview');
+        showSlide(idx);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'PageDown') {
+      e.preventDefault(); nextSlide();
+    } else if (e.code === 'ArrowLeft' || e.code === 'PageUp') {
+      e.preventDefault(); prevSlide();
+    } else if (e.code === 'KeyN') {
+      toggleNotes();
+    } else if (e.code === 'KeyO' || e.code === 'Escape') {
+      toggleOverview();
+    }
+  });
+
+  showSlide(0);
+</script>
+</body>
+</html>
